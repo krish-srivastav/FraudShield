@@ -19,3 +19,13 @@ backend/target/
 *.log
 .DS_Store
 Thumbs.db
+
+# Local database backups and exports
+database/backups/
+**/backups/
+*.sql.gz
+*.dump
+
+# Local application secrets/configuration
+**/application-local.properties
+**/application-secret.properties
