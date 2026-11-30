@@ -2,6 +2,8 @@
 package com.frauddetection.backend.controller;
 
 import com.frauddetection.backend.model.Transaction;
+import com.frauddetection.backend.model.FraudAnalysis;
+
 import com.frauddetection.backend.service.FraudDetector;
 import com.frauddetection.backend.service.FraudAuditService;
 import com.frauddetection.backend.repository.TransactionRepository;
@@ -24,6 +26,7 @@ public class TransactionController {
             FraudDetector fraudDetector,
             TransactionRepository transactionRepository,
             FraudAuditService fraudAuditService) {
+
         this.fraudDetector = fraudDetector;
         this.transactionRepository = transactionRepository;
         this.fraudAuditService = fraudAuditService;
@@ -33,12 +36,16 @@ public class TransactionController {
     public Map<String, Object> checkTransaction(
             @Valid @RequestBody Transaction transaction) {
 
-        boolean suspicious = fraudDetector.isSuspicious(transaction);
-        String status = suspicious ? "SUSPICIOUS" : "SAFE";
+        FraudAnalysis analysis =
+                fraudDetector.analyze(transaction);
 
-        long id = transactionRepository.save(transaction, status);
+        String status = analysis.getDecision();
 
-        // Run the audit task in a background thread.
+        long id = transactionRepository.save(
+                transaction,
+                status
+        );
+
         fraudAuditService.auditTransaction(id, status);
 
         return Map.of(
@@ -47,9 +54,11 @@ public class TransactionController {
                 "type", transaction.getType(),
                 "location", transaction.getLocation(),
                 "status", status,
-                "message", suspicious
-                        ? "High-value transaction flagged for review"
-                        : "No suspicious activity detected"
+                "decision", analysis.getDecision(),
+                "riskScore", analysis.getRiskScore(),
+                "severity", analysis.getSeverity(),
+                "riskFactors", analysis.getRiskFactors(),
+                "message", analysis.getMessage()
         );
     }
 
